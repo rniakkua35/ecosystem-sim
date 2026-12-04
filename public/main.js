@@ -18,7 +18,8 @@
     running: true,
     speed: 3, // 1 フレームに進める tick 数
     tool: "rabbit",
-    hoverX: null, // グラフ上のマウスの x 座標（px）
+    hoverX: null, // グラフ上のマウス（指）の x 座標（px）
+    taps: [], // 動物を放した場所。波紋を描くのに使う
     best: loadBest(),
     frame: 0,
   };
@@ -78,12 +79,14 @@
     radio.addEventListener("change", () => (state.tool = radio.value));
   }
 
-  worldCanvas.addEventListener("pointerdown", (e) => {
+  // pointerdown ではなく click で受ける。スマホで草原に指を置いてスクロールしたときは click が来ないので、動物を放さずに済む
+  worldCanvas.addEventListener("click", (e) => {
     const rect = worldCanvas.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * sim.params.width;
     const y = ((e.clientY - rect.top) / rect.height) * sim.params.height;
     if (state.tool === "fox") sim.addAnimals("fox", x, y, 2);
     else sim.addAnimals("rabbit", x, y, 10);
+    state.taps.push({ x, y, kind: state.tool, time: performance.now() });
   });
 
   // ---- 色（style.css の変数を読む） ----
@@ -132,6 +135,7 @@
 
   // ---- 草原を描く ----
 
+  const TAP_RIPPLE_MS = 500;
   const grassCanvas = document.createElement("canvas");
   const grassCtx = grassCanvas.getContext("2d");
   let grassImage = null;
@@ -162,32 +166,51 @@
 
     // 動物: シミュレーションの座標（800×500）のまま描けるように拡大する
     ctx.setTransform(worldCanvas.width / width, 0, 0, worldCanvas.height / height, 0, 0);
-    ctx.lineWidth = 1.5;
+    // スマホのように草原が小さく表示されるときは、ウサギの半径が画面上で 2.5px を下回らないよう大きめに描く
+    const k = Math.max(1, 2.5 / ((3 * worldCanvas.clientWidth) / width));
+    ctx.lineWidth = 1.5 * k;
     ctx.strokeStyle = colors.surface; // 重なっても見分けられるよう、縁取りをつける
     ctx.lineJoin = "round";
 
     // ウサギは丸
+    const rr = 3 * k;
     ctx.beginPath();
     for (const r of sim.rabbits) {
-      ctx.moveTo(r.x + 3, r.y);
-      ctx.arc(r.x, r.y, 3, 0, Math.PI * 2);
+      ctx.moveTo(r.x + rr, r.y);
+      ctx.arc(r.x, r.y, rr, 0, Math.PI * 2);
     }
     ctx.stroke();
     ctx.fillStyle = colors.rabbit;
     ctx.fill();
 
     // キツネは進む向きを指す三角
+    const tip = 7 * k;
+    const back = 5 * k;
     ctx.beginPath();
     for (const f of sim.foxes) {
       const a = f.angle;
-      ctx.moveTo(f.x + Math.cos(a) * 7, f.y + Math.sin(a) * 7);
-      ctx.lineTo(f.x + Math.cos(a + 2.5) * 5, f.y + Math.sin(a + 2.5) * 5);
-      ctx.lineTo(f.x + Math.cos(a - 2.5) * 5, f.y + Math.sin(a - 2.5) * 5);
+      ctx.moveTo(f.x + Math.cos(a) * tip, f.y + Math.sin(a) * tip);
+      ctx.lineTo(f.x + Math.cos(a + 2.5) * back, f.y + Math.sin(a + 2.5) * back);
+      ctx.lineTo(f.x + Math.cos(a - 2.5) * back, f.y + Math.sin(a - 2.5) * back);
       ctx.closePath();
     }
     ctx.stroke();
     ctx.fillStyle = colors.fox;
     ctx.fill();
+
+    // 動物を放した場所に、広がって消える輪を描く（指で隠れた場所でも、放したことがわかるように）
+    const now = performance.now();
+    state.taps = state.taps.filter((t) => now - t.time < TAP_RIPPLE_MS);
+    ctx.lineWidth = 2 * k;
+    for (const t of state.taps) {
+      const p = (now - t.time) / TAP_RIPPLE_MS;
+      ctx.globalAlpha = 1 - p;
+      ctx.strokeStyle = t.kind === "fox" ? colors.fox : colors.rabbit;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, (8 + 24 * p) * k, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
   }
 
   // ---- 推移のグラフ（3 段の小さな折れ線。縦軸はそれぞれ別） ----
@@ -333,10 +356,17 @@
     tooltip.style.transform = `translate(${Math.round(left)}px, 24px)`;
   }
 
-  chartCanvas.addEventListener("pointermove", (e) => {
-    state.hoverX = e.clientX - chartCanvas.getBoundingClientRect().left;
+  // マウスは乗せている間だけ吹き出しを出す。指はタップ（または横になぞる）した位置に出したままにし、ほかの場所に触れたら消す
+  const setHover = (e) => (state.hoverX = e.clientX - chartCanvas.getBoundingClientRect().left);
+  chartCanvas.addEventListener("pointerdown", setHover);
+  chartCanvas.addEventListener("pointermove", setHover);
+  chartCanvas.addEventListener("pointerleave", (e) => {
+    if (e.pointerType === "mouse") state.hoverX = null;
   });
-  chartCanvas.addEventListener("pointerleave", () => (state.hoverX = null));
+  chartCanvas.addEventListener("pointercancel", () => (state.hoverX = null)); // 縦にスクロールしたとき
+  document.addEventListener("pointerdown", (e) => {
+    if (e.target !== chartCanvas) state.hoverX = null;
+  });
 
   // ---- 数値の行と表 ----
 
@@ -381,8 +411,8 @@
       const otherAlive = fox ? sim.rabbits.length > 0 : sim.foxes.length > 0;
       let text;
       if (!otherAlive) text = `${fox ? "キツネ" : "ウサギ"}も絶滅し、草だけが残りました。リセットして挑戦し直しましょう。`;
-      else if (fox) text = "キツネが絶滅しました。天敵のいないウサギは草を食べ尽くすまで増えます。草原をクリックしてキツネを放せます。";
-      else text = "ウサギが絶滅しました。エサを失ったキツネもやがて飢えます。草原をクリックしてウサギを放せます。";
+      else if (fox) text = "キツネが絶滅しました。天敵のいないウサギは草を食べ尽くすまで増えます。草原をクリック（タップ）してキツネを放せます。";
+      else text = "ウサギが絶滅しました。エサを失ったキツネもやがて飢えます。草原をクリック（タップ）してウサギを放せます。";
       $("message").textContent = `${ev.day}日目: ${text}`;
     }
     if (sim.streakDays > state.best) {

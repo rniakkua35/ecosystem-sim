@@ -14,6 +14,7 @@
   --series-fox: #f47230;
   --soil: #efe9dc; /* 草がないマス */
   --grass-full: #8fdcc6; /* 草が満タンのマス */
+  --gutter: 20px; /* 画面の左右の余白 */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -52,7 +53,7 @@ body {
 .site-footer {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 0 var(--gutter);
 }
 
 .site-header {
@@ -73,16 +74,114 @@ body {
   color: var(--text-primary);
 }
 
+/*
+ * 広い画面: 左に草原とグラフ、右につまみ。
+ * .play は広い画面では箱として扱わず（display: contents）、中の .stage と .panel を .layout のグリッドに直接並べる。
+ */
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 24px;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "stage panel"
+    "chart panel";
+  gap: 0 24px;
   align-items: start;
 }
 
-@media (max-width: 900px) {
+.play {
+  display: contents;
+}
+
+.stage {
+  grid-area: stage;
+}
+
+.panel {
+  grid-area: panel;
+}
+
+.chart-section {
+  grid-area: chart;
+}
+
+/* スマホやタブレットの横向き: 2 列のまま、つまみの列を細くする */
+@media (max-width: 900px) and (orientation: landscape) {
   .layout {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 240px;
+    gap: 0 16px;
+  }
+}
+
+/*
+ * スマホやタブレットの縦向き: 草原 → つまみ → グラフの 1 列。
+ * つまみを操作している間は、草原と数値を画面上部に固定する（.play の中でだけ固定され、グラフまで来ると外れる）。
+ */
+@media (max-width: 900px) and (orientation: portrait) {
+  .layout,
+  .play {
+    display: block;
+  }
+
+  .stage {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 8px var(--gutter);
+    background: var(--page);
+    box-shadow: 0 1px 0 var(--border);
+  }
+
+  /* 背の高いタブレットでも、固定した草原が画面の 4 割を超えないようにする */
+  .world {
+    max-width: calc(40vh * 8 / 5);
+    max-width: calc(40svh * 8 / 5);
+    margin: 0 auto;
+  }
+
+  .panel {
+    margin-top: 12px;
+  }
+
+  .chart-section {
+    margin-top: 24px;
+  }
+}
+
+/*
+ * スマホの横向き（画面の高さが低い）: 草原とつまみの 2 列。
+ * 縦向きと同じく、つまみを操作している間は草原と数値を画面上部に固定する。草原は、見出しを除いた画面の高さに収める。
+ */
+@media (orientation: landscape) and (max-height: 500px) {
+  .layout {
+    display: block;
+  }
+
+  .play {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-areas: "stage panel";
+    gap: 0 16px;
+    align-items: start;
+  }
+
+  .stage {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-top: 8px;
+    background: var(--page);
+  }
+
+  .world {
+    max-width: calc((100vh - 80px) * 8 / 5);
+    max-width: calc((100svh - 80px) * 8 / 5);
+    margin: 0 auto;
+  }
+
+  .chart-section {
+    margin-top: 24px;
   }
 }
 
@@ -95,6 +194,7 @@ body {
   box-shadow: 0 0 0 1px var(--border);
   cursor: crosshair;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* 数値の行 */
@@ -103,12 +203,6 @@ body {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
   margin: 12px 0 0;
-}
-
-@media (max-width: 600px) {
-  .stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 .stats div {
@@ -156,6 +250,62 @@ body {
   min-height: 1.6em;
   margin: 8px 0 0;
   font-weight: 600;
+}
+
+/* スマホ: 見出しを小さくし、固定する草原の下の数値を 2 行に詰めて、つまみを見える範囲を広げる */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --gutter: 16px;
+  }
+
+  .site-header {
+    padding-top: 12px;
+  }
+
+  .site-header h1 {
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
+
+  .site-header p {
+    margin-bottom: 8px;
+    font-size: 0.8125rem;
+  }
+
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px 8px;
+    margin-top: 6px;
+  }
+
+  .stats div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 4px;
+    background: none;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .stats dt {
+    font-size: 0.6875rem;
+  }
+
+  .stats dd {
+    font-size: 0.9375rem;
+  }
+
+  .message {
+    min-height: 0;
+    margin-top: 4px;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+
+  .message:empty {
+    display: none;
+  }
 }
 
 /* グラフ */
@@ -261,6 +411,7 @@ button {
   background: var(--surface);
   color: var(--text-primary);
   cursor: pointer;
+  touch-action: manipulation; /* 連打してもダブルタップで拡大しない */
 }
 
 button.primary {
@@ -305,9 +456,73 @@ input:focus-visible {
   accent-color: var(--accent);
 }
 
-.radio {
+/* 放す動物の切り替え（ラジオボタンを 2 つ並びのボタンに見せる） */
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 4px;
+  border: 1px solid var(--axis);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.segmented label {
+  position: relative;
   display: block;
-  font-size: 0.875rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.segmented input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segmented label > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  height: 100%;
+  padding: 6px 8px;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  text-align: center;
+}
+
+/* 狭いときは「ウサギを10匹 / 放す」の位置でだけ折り返す */
+.segmented .phrase {
+  display: inline-block;
+}
+
+.segmented label + label > span {
+  border-left: 1px solid var(--axis);
+}
+
+.segmented input:checked + span {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  font-weight: 600;
+}
+
+.segmented input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* 指で操作する画面: ボタンとつまみを押しやすい大きさにする */
+@media (pointer: coarse) {
+  button,
+  .segmented label > span {
+    min-height: 44px;
+  }
+
+  .field input[type="range"] {
+    height: 32px;
+  }
 }
 
 .hint,
