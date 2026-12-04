@@ -1,0 +1,8 @@
+{
+  // Cloudflare Workers の設定。public/ を静的アセットとして公開する（Worker のコードはない）
+  "name": "ecosystem-sim",
+  "compatibility_date": "2026-12-04",
+  "assets": {
+    "directory": "./public"
+  }
+}

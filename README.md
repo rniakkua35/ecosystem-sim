@@ -20,17 +20,14 @@ public/
   style.css   見た目（色はすべてここの CSS 変数で決める）
   sim.js      シミュレーション本体。DOM を使わないので Node でも動く
   main.js     描画と操作
+wrangler.jsonc  Cloudflare Workers の設定
 ```
 
-## Cloudflare Pages の設定
+## 公開（Cloudflare Workers）
 
-GitHub と連携し、`main` に push すると公開されます。
+Cloudflare Workers の静的アセットとして公開しています。GitHub と連携しているので、`main` に push するとビルドとデプロイが走ります。
 
-| 項目 | 値 |
-|---|---|
-| フレームワーク プリセット | なし（フレームワークを使わない） |
-| ビルドコマンド | （空欄） |
-| ビルド出力ディレクトリ | `public` |
+設定は `wrangler.jsonc` にあり、`public/` の中身だけを公開します。Worker のコードはありません。ビルドコマンドはなしで、デプロイコマンドは `npx wrangler deploy` です。
 
 ## ライセンス
 
