@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>草・ウサギ・キツネの生態系シミュレーション</title>
+    <meta name="description" content="草を食べるウサギと、ウサギを食べるキツネ。3つのつまみを調整して、できるだけ長く共存させるブラウザゲーム。" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦊</text></svg>" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <h1>草・ウサギ・キツネの生態系シミュレーション</h1>
+      <p>ウサギは草を食べ、キツネはウサギを食べます。右のつまみを調整して、<strong>ウサギとキツネをできるだけ長く共存させましょう。</strong></p>
+    </header>
+
+    <main class="layout">
+      <section class="stage" aria-label="シミュレーション">
+        <canvas id="world" class="world" width="800" height="500" role="img" aria-label="草原を動き回るウサギとキツネ。クリックすると動物を放せます"></canvas>
+
+        <dl class="stats">
+          <div><dt>経過</dt><dd><span id="stat-day">0</span>日</dd></div>
+          <div><dt>連続で共存</dt><dd><span id="stat-streak">0</span>日</dd></div>
+          <div><dt>最長記録</dt><dd><span id="stat-best">0</span>日</dd></div>
+          <div><dt><span class="swatch swatch-grass" aria-hidden="true"></span>草</dt><dd><span id="stat-grass">0</span>%</dd></div>
+          <div><dt><span class="swatch swatch-rabbit" aria-hidden="true"></span>ウサギ</dt><dd><span id="stat-rabbits">0</span>匹</dd></div>
+          <div><dt><span class="swatch swatch-fox" aria-hidden="true"></span>キツネ</dt><dd><span id="stat-foxes">0</span>匹</dd></div>
+        </dl>
+        <p id="message" class="message" aria-live="polite"></p>
+
+        <section class="chart-section" aria-labelledby="chart-title">
+          <h2 id="chart-title">個体数の推移（直近600日）</h2>
+          <div class="chart-wrap">
+            <canvas id="chart" class="chart" role="img" aria-label="草の量、ウサギの数、キツネの数の推移を示す3段の折れ線グラフ"></canvas>
+            <div id="tooltip" class="tooltip" hidden></div>
+          </div>
+          <details id="table-details" class="table-details">
+            <summary>数値で見る（50日ごと）</summary>
+            <table>
+              <thead>
+                <tr><th scope="col">日</th><th scope="col">草（%）</th><th scope="col">ウサギ（匹）</th><th scope="col">キツネ（匹）</th></tr>
+              </thead>
+              <tbody id="table-body"></tbody>
+            </table>
+          </details>
+        </section>
+      </section>
+
+      <aside class="panel" aria-label="操作">
+        <div class="buttons">
+          <button id="toggle" type="button" class="primary">一時停止</button>
+          <button id="reset" type="button">リセット</button>
+        </div>
+
+        <label class="field">
+          <span class="field-label">再生の速さ <output id="speed-out"></output></span>
+          <input id="speed" type="range" min="1" max="20" step="1" value="3" />
+        </label>
+
+        <fieldset class="field">
+          <legend class="field-label">草原をクリックすると</legend>
+          <label class="radio"><input type="radio" name="tool" value="rabbit" checked /> ウサギを10匹放す</label>
+          <label class="radio"><input type="radio" name="tool" value="fox" /> キツネを2匹放す</label>
+        </fieldset>
+
+        <h2 class="panel-title">つまみ</h2>
+
+        <label class="field">
+          <span class="field-label">草の回復の速さ <output id="grassGrowth-out"></output></span>
+          <input id="grassGrowth" type="range" min="0.0005" max="0.004" step="0.00025" />
+          <span class="hint">速いほどエサが豊かになるが、増減の波も大きくなる</span>
+        </label>
+
+        <label class="field">
+          <span class="field-label">キツネの足の速さ <output id="foxSpeed-out"></output></span>
+          <input id="foxSpeed" type="range" min="1.5" max="2.4" step="0.05" />
+          <span class="hint">ウサギの逃げ足は 1.5。遅いとキツネが飢え、速いとウサギを食べ尽くす</span>
+        </label>
+
+        <label class="field">
+          <span class="field-label">キツネが飢えに耐える日数 <output id="foxEndurance-out"></output></span>
+          <input id="foxEndurance" type="range" min="40" max="200" step="10" />
+          <span class="hint">長いほどキツネが減りにくく、増えすぎやすい</span>
+        </label>
+
+        <p class="note">つまみは動かしたその場で効きます。リセットすると、今のつまみの値で最初からやり直します。</p>
+      </aside>
+    </main>
+
+    <footer class="site-footer">
+      <a href="https://github.com/rniakkua35/ecosystem-sim">ソースコード（GitHub）</a>
+    </footer>
+
+    <script src="sim.js"></script>
+    <script src="main.js"></script>
+  </body>
+</html>
